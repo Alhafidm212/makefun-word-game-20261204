@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WORDLOOM — Weave Words, Beat the Card</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #1b1040;
+    color: #f5f0ff;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+  }
+  .wrap { width: 100%; max-width: 480px; padding: 10px 14px 16px; }
+  header { text-align: center; margin-bottom: 8px; }
+  h1 { margin: 0; font-size: 30px; letter-spacing: 3px; color: #ffd23f; }
+  h1 span { color: #7ef0c1; }
+  .tagline { margin: 2px 0 0; color: #c9b8ff; font-size: 12px; }
+  .hud {
+    display: flex; gap: 8px; margin: 10px 0;
+  }
+  .hud .stat {
+    flex: 1; background: #2a1a63; border: 1px solid #4b32a8; border-radius: 10px;
+    padding: 6px 4px; text-align: center;
+  }
+  .hud .stat .label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #b9a7ff; }
+  .hud .stat .value { font-size: 20px; font-weight: 800; line-height: 1.1; }
+  #timer.low { color: #ff6b6b; }
+  #chain.hot { color: #ff9f1c; }
+  .card {
+    background: linear-gradient(135deg, #ff9f1c, #ff6b6b);
+    color: #241103; border-radius: 12px; padding: 8px 12px; margin-bottom: 10px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .card .card-main { flex: 1; }
+  .card .card-kicker { font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; opacity: .75; }
+  .card .card-name { font-size: 19px; font-weight: 900; line-height: 1.1; }
+  .card .card-desc { font-size: 12px; }
+  .card .card-bonus { font-size: 12px; font-weight: 700; background: rgba(0,0,0,.18); border-radius: 999px; padding: 4px 8px; white-space: nowrap; }
+  .board {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+    width: min(100%, 400px); margin: 0 auto 10px;
+  }
+  .tile {
+    aspect-ratio: 1; border: 2px solid #4b32a8; border-radius: 12px;
+    background: #2a1a63; color: #fff; font-size: 26px; font-weight: 800;
+    cursor: pointer; padding: 0; text-transform: uppercase;
+    transition: transform .06s ease, background .12s ease, border-color .12s ease;
+  }
+  .tile:hover { border-color: #ffd23f; }
+  .tile.sel { background: #ffd23f; color: #241103; border-color: #ffd23f; transform: scale(1.06); }
+  .tile.last { outline: 3px solid #7ef0c1; outline-offset: -3px; }
+  .wordbar {
+    display: flex; gap: 8px; align-items: stretch; margin-bottom: 8px;
+  }
+  #word {
+    flex: 1; background: #120a2e; border: 2px dashed #4b32a8; border-radius: 10px;
+    min-height: 46px; display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 900; letter-spacing: 4px; color: #ffd23f;
+  }
+  #word.empty { color: #6f63a8; letter-spacing: 2px; font-size: 16px; }
+  button.action {
+    border: none; border-radius: 10px; font-weight: 800; font-size: 15px;
+    padding: 10px 16px; cursor: pointer; color: #241103;
+  }
+  button.action:disabled { opacity: .45; cursor: default; }
+  #submit { background: #7ef0c1; }
+  #clear { background: #c9b8ff; }
+  .message {
+    min-height: 22px; text-align: center; font-size: 14px; margin: 2px 0 8px; color: #c9b8ff;
+  }
+  .message.good { color: #7ef0c1; font-weight: 700; }
+  .message.bad { color: #ff9f9f; font-weight: 700; }
+  .controls { display: flex; gap: 8px; margin-bottom: 12px; }
+  .controls button {
+    flex: 1; border: 1px solid #4b32a8; background: #2a1a63; color: #f5f0ff;
+    border-radius: 10px; padding: 8px 6px; font-weight: 700; font-size: 13px; cursor: pointer;
+  }
+  .controls button:hover { border-color: #ffd23f; }
+  .found { background: #241757; border: 1px solid #4b32a8; border-radius: 12px; padding: 10px 14px; }
+  .found h2 { margin: 0 0 6px; font-size: 14px; letter-spacing: 1px; text-transform: uppercase; color: #b9a7ff; }
+  .found ul { margin: 0; padding-left: 18px; font-size: 15px; line-height: 1.5; }
+  .found li { color: #e9e2ff; }
+  .overlay {
+    position: fixed; inset: 0; background: rgba(12, 6, 32, .92);
+    display: none; align-items: center; justify-content: center; padding: 20px; z-index: 10;
+  }
+  .overlay.show { display: flex; }
+  .panel {
+    background: #2a1a63; border: 1px solid #6b4fd8; border-radius: 16px;
+    max-width: 480px; width: 100%; padding: 22px; text-align: center;
+  }
+  .panel h2 { margin: 0 0 8px; font-size: 30px; color: #ffd23f; }
+  .panel p { font-size: 15px; line-height: 1.55; color: #e9e2ff; text-align: left; }
+  .panel p.center { text-align: center; }
+  .panel .big { font-size: 22px; font-weight: 800; color: #fff; }
+  .panel ul { text-align: left; font-size: 15px; line-height: 1.6; color: #e9e2ff; padding-left: 20px; }
+  .panel .cta {
+    display: inline-block; margin-top: 14px; background: #ffd23f; color: #241103;
+    border: none; border-radius: 999px; padding: 14px 34px; font-size: 18px; font-weight: 900; cursor: pointer;
+  }
+  .panel .cta:hover { background: #ffe27a; }
+  #end-list { text-align: left; max-height: 180px; overflow: auto; }
+  footer { text-align: center; color: #8d7fc9; font-size: 12px; margin-top: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>WORD<span>LOOM</span></h1>
+    <p class="tagline">Weave words on the loom. Beat the card. Chain the points.</p>
+  </header>
+
+  <div class="hud">
+    <div class="stat"><div class="label">Score</div><div class="value" id="score">0</div></div>
+    <div class="stat"><div class="label">Time</div><div class="value" id="timer">2:00</div></div>
+    <div class="stat"><div class="label">Chain</div><div class="value" id="chain">x1</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-main">
+      <div class="card-kicker">Loom Card — your word must match</div>
+      <div class="card-name" id="card-name">ANY 3+</div>
+      <div class="card-desc" id="card-desc">Any word, 3 letters or more</div>
+    </div>
+    <div class="card-bonus" id="card-bonus">+0 bonus</div>
+  </div>
+
+  <div class="board" id="board" role="grid" aria-label="letter board"></div>
+
+  <div class="wordbar">
+    <div id="word" class="empty">—</div>
+    <button class="action" id="clear" type="button">CLEAR</button>
+    <button class="action" id="submit" type="button" disabled>WEAVE ✓</button>
+  </div>
+
+  <div class="message" id="message"></div>
+
+  <div class="controls">
+    <button id="skip" type="button">SKIP CARD (resets chain)</button>
+    <button id="shuffle" type="button">SHUFFLE BOARD (−20 pts)</button>
+    <button id="newgame" type="button">NEW GAME</button>
+  </div>
+
+  <div class="found">
+    <h2>Woven words (<span id="found-count">0</span>)</h2>
+    <ul id="found-list"></ul>
+  </div>
+
+  <footer>WORDLOOM · 120 seconds · no network needed · 2,300+ words</footer>
+</div>
+
+<div class="overlay show" id="overlay-start">
+  <div class="panel">
+    <h2>WORDLOOM</h2>
+    <p class="center"><strong>Weave words on a 5×5 loom of letters.</strong></p>
+    <p><strong>How to play</strong></p>
+    <ul>
+      <li>Tap adjacent tiles (any direction, no reusing a tile) to spell a word.</li>
+      <li>Every word must match the <strong>Loom Card</strong> — a pattern like “ends in -ING”, “contains QU”, or “no letter E”.</li>
+      <li>Submit a matching word to score: <strong>length × 10 + card bonus</strong>, times your <strong>chain multiplier</strong> (up to ×3 for words in a row).</li>
+      <li>Woven tiles vanish and new letters drop in. A word that breaks the card, or is not a real word, resets your chain.</li>
+      <li><strong>Shuffle</strong> re-deals the board (−20 pts). <strong>Skip Card</strong> draws a new pattern (resets chain).</li>
+      <li>You have <strong>120 seconds</strong>. How many words can you weave?</li>
+    </ul>
+    <button class="cta" id="start-btn" type="button">START WEAVING</button>
+  </div>
+</div>
+
+<div class="overlay" id="overlay-end">
+  <div class="panel">
+    <h2>TIME!</h2>
+    <p class="center big">Score: <span id="end-score">0</span></p>
+    <p class="center">Words woven: <span id="end-words">0</span> · Best word: <span id="end-best">—</span></p>
+    <ul id="end-list"></ul>
+    <button class="cta" id="again-btn" type="button">WEAVE AGAIN</button>
+  </div>
+</div>
+
+<script src="src/words.js"></script>
+<script src="src/logic.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
