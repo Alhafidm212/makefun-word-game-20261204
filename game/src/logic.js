@@ -121,19 +121,30 @@
 
   // Gravity: clear `removed` tiles, let letters above fall, new letters drop in on top.
   function applyGravity(board, removed, rng) {
+    return applyGravityWithBonus(board, removed, rng, null).board;
+  }
+
+  function applyGravityWithBonus(board, removed, rng, bonus) {
     const b = board.slice();
-    for (const cell of removed) b[cell] = null;
+    const bn = bonus ? bonus.slice() : new Array(25).fill(null);
+    for (const cell of removed) { b[cell] = null; bn[cell] = null; }
     for (let c = 0; c < SIZE; c++) {
       const col = [];
       for (let r = SIZE - 1; r >= 0; r--) {
         const v = b[idx(r, c)];
-        if (v !== null) col.push(v);
+        if (v !== null) col.push({ letter: v, bonus: bn[idx(r, c)] });
       }
       for (let r = SIZE - 1, k = 0; r >= 0; r--, k++) {
-        b[idx(r, c)] = k < col.length ? col[k] : randomLetter(rng);
+        if (k < col.length) {
+          b[idx(r, c)] = col[k].letter;
+          bn[idx(r, c)] = col[k].bonus;
+        } else {
+          b[idx(r, c)] = randomLetter(rng);
+          bn[idx(r, c)] = null;
+        }
       }
     }
-    return b;
+    return { board: b, bonus: bn };
   }
 
   // ---- Loom Cards: the twist. Every word you submit must match the active card. ----
@@ -180,11 +191,34 @@
     return CARDS[0];
   }
 
-  // Scoring: length x10 + card bonus, times the chain multiplier (up to x3).
-  function scoreWord(word, card, chain) {
+  // Scoring: length x10 + card bonus, times the streak multiplier (up to x5).
+  // opts.double (a x2 bonus tile in the word) doubles the points.
+  function scoreWord(word, card, chain, opts) {
     const base = word.length * 10 + (card ? card.bonus : 0);
-    const mult = Math.min(3, 1 + 0.5 * (chain - 1));
-    return { points: Math.round(base * mult), base: base, mult: mult };
+    const mult = Math.min(5, 1 + 0.5 * (chain - 1));
+    let points = Math.round(base * mult);
+    if (opts && opts.double) points *= 2;
+    return { points: points, base: base, mult: mult, doubled: !!(opts && opts.double) };
+  }
+
+  // Wild tile: `pathLetters` is an array of letters where '★' stands for any
+  // letter. Returns the best dictionary word consistent with the fixed letters:
+  // one that also matches `card` if any exists, else the first dictionary
+  // match, else null. (The caller still enforces the card test on the result.)
+  function resolveWild(pathLetters, dict, card) {
+    const n = pathLetters.length;
+    let fallback = null;
+    for (const w of dict) {
+      if (w.length !== n) continue;
+      let ok = true;
+      for (let i = 0; i < n; i++) {
+        if (pathLetters[i] !== '★' && pathLetters[i] !== w[i]) { ok = false; break; }
+      }
+      if (!ok) continue;
+      if (card && card.test(w)) return { word: w, matchedCard: true };
+      if (fallback === null) fallback = { word: w, matchedCard: false };
+    }
+    return fallback;
   }
 
   // How many dictionary words are spellable on this board (solver / test helper).
@@ -210,6 +244,8 @@
     randomWalk: randomWalk,
     generateBoard: generateBoard,
     applyGravity: applyGravity,
+    applyGravityWithBonus: applyGravityWithBonus,
+    resolveWild: resolveWild,
     CARDS: CARDS,
     drawCard: drawCard,
     drawPlayableCard: drawPlayableCard,

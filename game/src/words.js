@@ -371,6 +371,12 @@ const WORDS_6 = [
   'wonder', 'writer', 'yellow',
 ];
 
-const WORDS = [...WORDS_3, ...WORDS_4, ...WORDS_5, ...WORDS_6]
+// Loom-theme words, woven into the dictionary for v2 (all 3-6 letters).
+const WORDS_THEME = [
+  'yarn', 'warp', 'weft', 'wool', 'dye', 'flax',
+  'spool', 'linen', 'braid', 'stitch', 'strand', 'bobbin', 'heddle',
+];
+
+const WORDS = [...WORDS_3, ...WORDS_4, ...WORDS_5, ...WORDS_6, ...WORDS_THEME]
   .filter((w) => w.length >= 3 && w.length <= 6);
 const WORD_SET = new Set(WORDS);
